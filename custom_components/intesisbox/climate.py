@@ -136,17 +136,31 @@ class IntesisBoxAC(ClimateEntity):
         self._has_swing_control = self._controller.has_swing_control
 
         # Setup fan list
-        self._fan_list = [x.title() for x in self._controller.fan_speed_list]
-        if len(self._fan_list) < 1:
-            raise PlatformNotReady("Controller hasn't finished initializing device")
+        # Some devices don't support LIMITS:FANSP query but still support fan control
+        # Use defaults if the device didn't provide a list
+        if self._controller.fan_speed_list:
+            self._fan_list = [x.title() for x in self._controller.fan_speed_list]
+        else:
+            # Default fan speeds for devices that don't report LIMITS
+            self._fan_list = ["Auto", "1", "2", "3"]
+            _LOGGER.debug("Using default fan speed list (device didn't provide LIMITS:FANSP)")
         self._fan_speed = None
 
         # Setup operation list
         self._operation_list = [HVACMode.OFF]
-        for operation in self._controller.operation_list:
-            self._operation_list.append(MAP_OPERATION_MODE_TO_HA[operation])
-        if len(self._operation_list) == 1:
-            raise PlatformNotReady
+        if self._controller.operation_list:
+            for operation in self._controller.operation_list:
+                self._operation_list.append(MAP_OPERATION_MODE_TO_HA[operation])
+        else:
+            # Default modes if device doesn't provide LIMITS:MODE
+            _LOGGER.warning("Device didn't provide operation modes, using defaults")
+            self._operation_list.extend([
+                HVACMode.HEAT,
+                HVACMode.COOL,
+                HVACMode.HEAT_COOL,
+                HVACMode.DRY,
+                HVACMode.FAN_ONLY,
+            ])
 
         # Setup feature support
         self._base_features = ClimateEntityFeature.TARGET_TEMPERATURE

@@ -18,8 +18,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     controller = intesisbox.IntesisBox(host, loop=hass.loop)
     controller.connect()
-    while not controller.is_connected:
+
+    # Wait for connection and initial state queries to complete
+    timeout = 30  # 30 second timeout
+    waited = 0
+    while not controller.is_initialized and waited < timeout:
         await asyncio.sleep(0.1)
+        waited += 0.1
 
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = controller

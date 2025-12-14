@@ -54,6 +54,7 @@ class IntesisBox(asyncio.Protocol):
         self._firmversion: str | None = None
         self._rssi: int | None = None
         self._eventLoop = loop
+        self._initialized = False
 
         # Limits
         self._operation_list: list[str] = []
@@ -91,6 +92,10 @@ class IntesisBox(asyncio.Protocol):
         for cmd in cmds:
             self._write(cmd)
             await asyncio.sleep(1)
+
+        # Mark initialization as complete after all queries sent
+        self._initialized = True
+        _LOGGER.debug("Initial state queries completed")
 
     def _write(self, cmd):
         self._transport.write(f"{cmd}\r".encode("ascii"))
@@ -399,6 +404,11 @@ class IntesisBox(asyncio.Protocol):
     def is_disconnected(self) -> bool:
         """Returns true when the TCP connection is disconnected and idle."""
         return self._connectionStatus == API_DISCONNECTED
+
+    @property
+    def is_initialized(self) -> bool:
+        """Returns true when initial state queries have been completed."""
+        return self._initialized and self.is_connected
 
     def add_update_callback(self, method):
         """Public method to add a callback subscriber."""
